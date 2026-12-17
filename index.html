@@ -1190,6 +1190,40 @@ function fsd(x,y){const c=FIELD.cell,gx=Math.max(0,Math.min(FIELD.w-1.001,x/c-.5
  const v00=A[ix+W*iy],v10=A[ix+1+W*iy],v01=A[ix+W*(iy+1)],v11=A[ix+1+W*(iy+1)];return(v00*(1-tx)+v10*tx)*(1-ty)+(v01*(1-tx)+v11*tx)*ty}
 /* 試し（12-15）：体の向きに沿った細長い当たり。横の半径は体の半径の 0.55 倍（最小 6）。体の前・まん中・後ろの 3 点を押し出す */
 function fieldPushBody(o,r,th){if(th===undefined||!isFinite(th)){fieldPush(o,r);return}const w=Math.max(6,Math.round(r*.55)),L=r-w,fx=Math.sin(th),fy=Math.cos(th)*SE,fl=Math.hypot(fx,fy)||1,ux=fx/fl,uy=fy/fl;for(let it=0;it<3;it++){let mv=false;for(const s of[-1,0,1]){const px=o.x+ux*L*s,py=o.y+uy*L*s,d=fsd(px,py);if(d<w){const e=2,gx=fsd(px+e,py)-fsd(px-e,py),gy=fsd(px,py+e)-fsd(px,py-e),gl=Math.hypot(gx,gy)||1;o.x+=gx/gl*(w-d);o.y+=gy/gl*(w-d);mv=true}}if(!mv)return}}
+/* 12-17 Nao さん「これ落下できるけど登れないような感じにできないですかね　プテラノドンは飛行で行けるでもいいし」
+   段差（となりのマスと高さが CLB 以上ちがう所）は、下りられるが登れない。飛ぶ恐竜（プテラノドン）は登れる。
+   そのままだと、下りたら戻れない所や、登らないと行けない所ができる。マップごとに調べて、
+   いちばん低い段差から順に、少しだけ登れる所（esc）を足して、どこからでもどこへでも行けるようにする。 */
+const CLB=8;
+function climbMap(F){if(F._clb!==undefined)return F._clb;F._clb=null;if(!F.thA||!F.sd)return null;
+ const W=F.w,H=F.h,N=W*H,sd=F.sd,th=F.thA,ok=new Uint8Array(N),lab=new Int32Array(N).fill(-1),q=new Int32Array(N);
+ for(let i=0;i<N;i++)ok[i]=sd[i]>6?1:0;
+ let best=-1,bn=0;
+ for(let s0=0;s0<N;s0++){if(!ok[s0]||lab[s0]>=0)continue;let h=0,t=0;q[t++]=s0;lab[s0]=s0;
+  while(h<t){const i=q[h++],x=i%W;if(x+1<W&&ok[i+1]&&lab[i+1]<0){lab[i+1]=s0;q[t++]=i+1}if(x>0&&ok[i-1]&&lab[i-1]<0){lab[i-1]=s0;q[t++]=i-1}if(i+W<N&&ok[i+W]&&lab[i+W]<0){lab[i+W]=s0;q[t++]=i+W}if(i-W>=0&&ok[i-W]&&lab[i-W]<0){lab[i-W]=s0;q[t++]=i-W}}
+  if(t>bn){bn=t;best=s0}}
+ if(best<0)return null;
+ const U=new Uint8Array(N);let root=-1;for(let i=0;i<N;i++)if(lab[i]===best){U[i]=1;if(root<0||sd[i]>sd[root])root=i}
+ const esc=new Uint8Array(N),R=new Uint8Array(N),NB=[1,-1,W,-W];
+ const bfs=fw=>{R.fill(0);let h=0,t=0;q[t++]=root;R[root]=1;
+  while(h<t){const i=q[h++],x=i%W;for(const o of NB){if((o===1&&x+1>=W)||(o===-1&&x<=0))continue;const j=i+o;if(j<0||j>=N||!U[j]||R[j])continue;
+   const a=fw?i:j,b=fw?j:i;if(th[b]-th[a]<CLB||esc[a]){R[j]=1;q[t++]=j}}}};
+ let added=0;
+ for(let it=0;it<400;it++){let bi=-1,bd=1e9;
+  bfs(true);
+  for(let i=0;i<N;i++){if(!R[i])continue;const x=i%W;for(const o of NB){if((o===1&&x+1>=W)||(o===-1&&x<=0))continue;const j=i+o;if(j>=0&&j<N&&U[j]&&!R[j]){const d=th[j]-th[i];if(d<bd){bd=d;bi=i}}}}
+  if(bi<0){bfs(false);
+   for(let j=0;j<N;j++){if(!R[j])continue;const x=j%W;for(const o of NB){if((o===1&&x+1>=W)||(o===-1&&x<=0))continue;const i=j+o;if(i>=0&&i<N&&U[i]&&!R[i]){const d=th[j]-th[i];if(d<bd){bd=d;bi=i}}}}
+   if(bi<0)break}
+  const bx=bi%W,by=(bi-bx)/W;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const X=bx+dx,Y=by+dy;if(X>=0&&Y>=0&&X<W&&Y<H)esc[X+W*Y]=1}added++}
+ F._clb={esc,added};return F._clb}
+/* 動く前（ox,oy）から動いた後（p.x,p.y）まで、体の前 5 ピクセル先までを 2 ピクセルずつたどり、登る段差をまたいだら戻す。横だけ・縦だけなら動けるときは滑らせる */
+function climbStep(p,ox,oy,fly){if(fly||!fieldMode||!FIELD.thA)return;const cm=climbMap(FIELD),esc=cm&&cm.esc,c=FIELD.cell,W=FIELD.w,H=FIELD.h,th=FIELD.thA;
+ const cell=(x,y)=>Math.max(0,Math.min(W-1,Math.floor(x/c)))+W*Math.max(0,Math.min(H-1,Math.floor(y/c)));
+ const bad=(nx,ny)=>{const dx=nx-ox,dy=ny-oy,l=Math.hypot(dx,dy);if(l<.01)return false;const ex=nx+dx/l*5,ey=ny+dy/l*5,n=Math.ceil((l+5)/2);let a=cell(ox,oy);
+  for(let k=1;k<=n;k++){const b=cell(ox+(ex-ox)*k/n,oy+(ey-oy)*k/n);if(b!==a){if(th[b]-th[a]>=CLB&&!(esc&&esc[a]))return true;a=b}}return false};
+ if(!bad(p.x,p.y))return;if(!bad(p.x,oy)){p.y=oy;return}if(!bad(ox,p.y)){p.x=ox;return}p.x=ox;p.y=oy}
+
 function fieldPush(o,r){for(let it=0;it<3;it++){const d=fsd(o.x,o.y);if(d>=r)return;const e=2,gx=fsd(o.x+e,o.y)-fsd(o.x-e,o.y),gy=fsd(o.x,o.y+e)-fsd(o.x,o.y-e),gl=Math.hypot(gx,gy)||1;o.x+=gx/gl*(r-d);o.y+=gy/gl*(r-d)}}
 function fieldProps(){const k=FIELD.res;for(const q of FIELD.spr){const[ax,ay,w,h,px,py,foot]=q;props.push({fs:q,x:(px+w/2)/k,y:foot,x0:px/k,y0:py/k,w:w/k,h:h/k})}}
 function toggleField(){fieldMode=!fieldMode;$('bField').textContent='地面:'+(fieldMode?'ボクセル':'絵');$('bField').classList.toggle('on',fieldMode);if(G){makeGround();makeProps();if(fieldMode)for(const s of G.springs)fieldPush(s,22)}}
@@ -2032,7 +2066,7 @@ function drawAimMark(o,k,a,sc){if(!o||o.dead)return;const rr=(k==='boss'?o.r+10:
 function update(dt){const p=G.p,dn=DINOS[p.dino],rd=RIDERS[p.rider];G.t+=dt;if(G.shk>0)G.shk=Math.max(0,G.shk-dt*20);tickExtra(dt);if(state!=='play')return;tickDino(dt);
  let mx=(wheel.on||G.evade)?0:(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.dx+pad.dx,my=(wheel.on||G.evade)?0:(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.dy+pad.dy;
  const ml=Math.hypot(mx,my);if(ml>.15){const k=Math.min(1,ml);mx/=ml;my/=ml;const msp=dn.spd*G.mod.spd*(hasBuff('fast')?1.4:1)*(G.slowT>0?.7:1)*(dn.shove?1:dn.allround?Math.max(.85,1-.02*(G.crowd||0)):Math.max(.55,1-.08*(G.crowd||0)));p.x+=mx*msp*k*dt;p.y+=my*msp*k*dt;G.inpT=G.t;p.bodyTh=turn(p.bodyTh,thOf(mx,my),dn.turn*dt);p.walk+=dt*dn.anim*k}if(G.pull&&!(G.pull.t>0))G.pull=null;if(G.pull&&G.pull.t>0){G.pull.t-=dt;if(!G.dash&&!G.lunge){const ux=G.pull.x-p.x,uy=G.pull.y-p.y,l=Math.hypot(ux,uy)||1;if(l>24){p.x+=ux/l*G.pull.v*dt;p.y+=uy/l*G.pull.v*dt}}}
- p.x=Math.max(14,Math.min(WW-14,p.x));p.y=Math.max(14,Math.min(WH-14,p.y));if(fieldMode)fieldPushBody(p,dn.r,p.bodyTh);else pushOut(p,dn.r);
+ p.x=Math.max(14,Math.min(WW-14,p.x));p.y=Math.max(14,Math.min(WH-14,p.y));if(fieldMode)fieldPushBody(p,dn.r,p.bodyTh);else pushOut(p,dn.r);if(fieldMode&&G.lpF===FIELD&&Math.hypot(p.x-G.lpx,p.y-G.lpy)<60)climbStep(p,G.lpx,G.lpy,dn.fly);G.lpF=FIELD;G.lpx=p.x;G.lpy=p.y;
  // 照準
  let tx=null,ty=null,tob=null;if(!autoAim&&mouse.on&&mouse.sx!==undefined){tx=mouse.sx/scale+camX;ty=mouse.sy/scale+camY;G.aimBig=false}else{G.aimBig=false;let bd=230*230;{let cd2=1e9,cm=null;near(p.x,p.y,60,m=>{if(m.ug)return;const d=(m.x-p.x)**2+(m.y-p.y)**2;if(d<cd2){cd2=d;cm=m}});const rn=G.rifts.some(r=>!r.dead&&(r.x-p.x)**2+(r.y-p.y)**2<150*150);if(G.aimMon){if(!cm)G.aimMon=false}else if(cm&&cd2<45*45)G.aimMon=true;if(G.aimMon&&cm&&!rn){tx=cm.x;ty=cm.y;bd=-1;tob=cm}}if(bd>=0)for(const r of G.rifts){if(r.dead)continue;const d=(r.x-p.x)**2+(r.y-p.y)**2;if(d<bd){bd=d;tx=r.x;ty=r.y;G.aimBig=!!r.big;tob=r}}if(tx===null&&bd>=0&&G.boss&&!G.boss.dead&&(G.boss.x-p.x)**2+(G.boss.y-p.y)**2<260*260){tx=G.boss.x;ty=G.boss.y;G.aimBig=true;tob=G.boss}if(tx===null&&bd>=0)near(p.x,p.y,230,m=>{if(m.ug)return;const d=(m.x-p.x)**2+(m.y-p.y)**2;if(d<bd){bd=d;tx=m.x;ty=m.y;tob=m}})}
  {const k=aimK(tob);G.aimT=tob;if(!tob){G.aimL=null;G.aimFx=null}if(tob&&tob!==G.aimL){const k0=G.aimLk;G.aimL=tob;G.aimLk=k;if(k!=='mon'||(k0&&k0!=='mon'))G.aimFx={o:tob,k,t:.45}}}
