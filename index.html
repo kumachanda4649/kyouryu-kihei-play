@@ -1677,7 +1677,7 @@ function updPower(){const el=$('power');if(!el)return;const l=statList(false);el
 function statsHTML(){const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
  return '<p><b>火力 '+firePow()+'%</b>（'+esc(RIDERS[G.p.rider].name)+'・ゲーム開始時を100%）</p><p>'+statList(true).map(esc).join('　')+'</p><p>弾のレベル：'+esc(weapList())+'</p>'
   +'<p>スペシャルのストック：'+['beam','sat','burst','grenade'].map(k=>esc(SPN[k])+' '+G.sp[k]).join('　')+'</p><p style="font-size:12px">取ったカード（'+G.taken.length+'枚）：'+(G.taken.map(esc).join('、')||'なし')+'</p>'}
-function openingWave(){stagePlan();G.ambSeen=0;const p=G.p;for(let i=0;i<18;i++){const a=i*TAU/18+Math.random()*.3,d=140+Math.random()*80;spawnMon(i%3?'slime':'goblin',Math.max(10,Math.min(WW-10,p.x+C(a)*d)),Math.max(10,Math.min(WH-10,p.y+S(a)*d*.8)))}}
+function openingWave(){stagePlan();G.ambSeen=0;const p=G.p;let owRM=null;for(let i=0;i<18;i++){const a=i*TAU/18+Math.random()*.3,d=140+Math.random()*80;const x0=Math.max(10,Math.min(WW-10,p.x+C(a)*d)),y0=Math.max(10,Math.min(WH-10,p.y+S(a)*d*.8)),q=fieldMode?planSnap(owRM||(owRM=reachFrom(p.x,p.y)),x0,y0,14,90):[x0,y0];if(q)spawnMon(i%3?'slime':'goblin',q[0],q[1])}}
 
 
 function reachNear(RM,x0,y0,rmin,rmax){let best=null,bd=1e9;const mid=(rmin+rmax)/2;for(let j=0;j<RM.H;j++)for(let i=0;i<RM.W;i++){if(!RM.R[i+RM.W*j])continue;const x=i*RM.c+RM.c/2,y=j*RM.c+RM.c/2;if(x<24||y<24||x>WW-24||y>WH-24)continue;const d=Math.hypot(x-x0,y-y0);if(d<rmin||d>rmax)continue;const q=Math.abs(d-mid);if(q<bd){bd=q;best=[x,y]}}return best}
@@ -1769,15 +1769,16 @@ function stagePlan(){G.pnest=[];G.pfin=null;G.amb=[];G.pni=0;if(!fieldMode||!G.p
   // 待ち伏せ：入口から奥（fin）への道すじで、狭い所を抜けた先に置く
   if(fin&&P[1]<5&&G.stage>1){const fr=[[.55],[.4,.75],[.3,.55,.8],[.25,.45,.65,.85]][P[1]-1],path=[];let v=Math.floor(fin[0]/c)+W*Math.floor(fin[1]/c);if(dist[v]>=0){while(v>=0){path.push(v);v=par[v]}path.reverse()}
    const L=path.length;for(const f of fr){if(L<40)break;const a=Math.max(0,Math.floor((f-.07)*L)),b=Math.min(L-1,Math.floor((f+.07)*L));let bi=a,bf=1e9;for(let k=a;k<=b;k++){const u=path[k],x=(u%W)*c+c/2,y=Math.floor(u/W)*c+c/2,s=fsd(x,y);if(s<bf){bf=s;bi=k}}
-    const u=path[Math.min(L-1,bi+7)],q=planSnap(RM,(u%W)*c+c/2,Math.floor(u/W)*c+c/2,26,70);if(!q||dOf(q[0],q[1])*c<260||G.amb.some(e=>Math.hypot(e.x-q[0],e.y-q[1])<160))continue;
+    // 12-17 自動の検査：道のりは長くても、まっすぐの距離が近いと面の始めに見えて起きてしまう。出発点からまっすぐ 300 以上の所まで、道に沿って先へずらす
+    let q=null;for(const off of[7,16,28,42,60]){const u=path[Math.min(L-1,bi+off)];q=planSnap(RM,(u%W)*c+c/2,Math.floor(u/W)*c+c/2,26,70);if(q&&dOf(q[0],q[1])*c>=260&&Math.hypot(q[0]-p.x,q[1]-p.y)>=300&&!G.amb.some(e=>Math.hypot(e.x-q[0],e.y-q[1])<160)&&Math.hypot(q[0]-fin[0],q[1]-fin[1])>=120)break;q=null}if(!q)continue;
     G.amb.push({x:q[0],y:q[1],n:Math.min(8,2+P[1]+Math.floor(G.stage/12)),on:0,g:1+G.amb.length})}}
   // 先に使う敵の絵を読んでおく
   if(A.late){A.want=A.want||[];for(const t of T.late.concat(T.amb))if(thOk(t)&&A.late[t]&&A.late[t].length&&!A.want.includes(t))A.want.push(t)}
  }catch(e){G.pnest=[];G.pfin=null;G.amb=[]}}
 function planRift(){const n=G.pnest&&G.pnest.length;if(!n)return null;const p=G.p,RM=reachFrom(p.x,p.y);for(let k=0;k<n;k++){const i=(G.pni+k)%n,e=G.pnest[i];if(Math.hypot(e.x-p.x,e.y-p.y)<130)continue;if(G.rifts.some(r=>Math.hypot(r.x-e.x,r.y-e.y)<60))continue;const q=planSnap(RM,e.x,e.y,20,60);if(!q)continue;G.pni=i+1;return q}return null}
 function planFin(){const f=G.pfin;if(!f)return null;const RM=reachFrom(G.p.x,G.p.y);return planSnap(RM,f.x,f.y,30,90)}
-// 待ち伏せの群れ：近づいたら（420 まで）出し、眠らせておく。210 まで近づくか撃つと、群れごと起きる
-function ambTick(){if(!G.amb||!G.amb.length||G.boss||G.bigOpen&&G.stage%5===0)return;const p=G.p,T=thm();if(!T)return;for(const a of G.amb){if(a.on||Math.hypot(a.x-p.x,a.y-p.y)>420)continue;a.on=1;
+// 待ち伏せの群れ：近づいたら（420 まで）か、面が始まって 4 秒たったら（絵を読み終えてから。近づいた瞬間に湧いて見えないように）出し、眠らせておく。210 まで近づくか撃つと、群れごと起きる
+function ambTick(){if(!G.amb||!G.amb.length||G.boss||G.bigOpen&&G.stage%5===0)return;const p=G.p,T=thm();if(!T)return;for(const a of G.amb){if(a.on||Math.hypot(a.x-p.x,a.y-p.y)>420&&!(G.stT>4))continue;a.on=1;
   const L=T.amb.filter(t=>thOk(t)&&thLd(t)&&!TH_BASE[t]),B=T.amb.filter(t=>TH_BASE[t]||thOk(t)&&thLd(t)),RM=reachFrom(a.x,a.y);if(!B.length)B.push(T.base);
   spawnMon.pk=1;for(let i=0;i<a.n;i++){const t=i===0&&L.length?L[Math.floor(Math.random()*L.length)]:B[Math.floor(Math.random()*B.length)],an=i/a.n*TAU+Math.random()*.4,R=i?30+Math.random()*16:0;
    const q=planSnap(RM,a.x+C(an)*R,a.y+S(an)*R*.75,14,40);if(!q)continue;const i0=G.mons.length;spawnMon(t,q[0],q[1]);for(let j=i0;j<G.mons.length;j++){G.mons[j].slp=210;G.mons[j].grp=a.g}}spawnMon.pk=0}}
