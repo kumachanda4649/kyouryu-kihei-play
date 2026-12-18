@@ -1507,7 +1507,7 @@ const SND=(()=>{const MOB=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent
 function capK(){const n=G.mons.length;return n<90?1:Math.max(0,(120-n)/30)}
 function bossFor(st){const P=planOf(st),T=P&&THEME[P[0]];if(T){const k=Math.floor(st/5)-11,key=st<=50?T.boss:k===0?'evileye':k===1?'dracula':T.boss,b=BOSSES.find(x=>x.key===key);if(b)return b}return BOSSES[(Math.max(1,Math.floor(st/5))-1)%BOSSES.length]}
 function spawnBoss(x,y){const B=bossFor(G.stage),hp=Math.round((G.stage<=10?1450*1.9**(G.stage/5-1):2755*1.33**(Math.min(G.stage,15)-10)*1.1**Math.max(0,G.stage-15))*B.hpK);spawnMon.nb=1;spawnMon(B.base,x,y);spawnMon.nb=0;if(B.spr)monReady(B.spr);const m=G.mons[G.mons.length-1];
- m.boss=B;bookSee('b_'+B.key);{const h2=Math.round(hp*(G.stage<=20?1.8:1.3));m.hp=h2;m.max=h2;m.hp0=h2}{let fl=0;for(const o of G.mons)if(o!==m&&!o.dead&&!o.slp){o.dead=true;fl++;if(fl<40)burst(o.x,o.y,'#c9a2ff',3,8,40)}if(fl)setTimeout(()=>toast('手下たちが逃げ出した！'),900)}m.r=B.r;m.bt=2.5;m.st=5;m.mode=null;G.boss=m;SND.play('boss');burst(x,y,'#ff6a5a',40,16,160);G.par.push({ring:true,x,y,r:4,R:60,life:.4});stageBanner(B.name+' 出現！','倒せばステージクリア','#ff8a6a')}
+ m.boss=B;bookSee('b_'+B.key);{const h2=Math.round(hp*(G.stage<=20?1.8:1.3));m.hp=h2;m.max=h2;m.hp0=h2}{let fl=0;for(const o of G.mons)if(o!==m&&!o.dead){o.dead=true;fl++;if(fl<40)burst(o.x,o.y,'#c9a2ff',3,8,40)}if(fl)setTimeout(()=>toast('手下たちが逃げ出した！'),900)}m.r=B.r;m.bt=2.5;m.st=5;m.mode=null;G.boss=m;SND.play('boss');burst(x,y,'#ff6a5a',40,16,160);G.par.push({ring:true,x,y,r:4,R:60,life:.4});stageBanner(B.name+' 出現！','倒せばステージクリア','#ff8a6a')}
 function bossExtra(m,k,dx,dy,d,rage){const p=G.p;G.zones=G.zones||[];G.eb=G.eb||[];
  if(k==='volley'){const n=rage?16:12,o=Math.random()*TAU;for(let i=0;i<n;i++){const a=o+i/n*TAU;G.eb.push({x:m.x,y:m.y,vx:C(a)*130,vy:S(a)*130,life:3,dmg:.05})}SND.play('sh_arrow');toast(m.boss.name+'の矢の雨！')}
  else if(k==='circles'){const o=Math.random()*TAU;G.zones.push({x:p.x,y:p.y,r:34,t:1.2,T:1.2,dmg:.1});for(let i=0;i<3;i++){const a=o+i/3*TAU;G.zones.push({x:p.x+C(a)*70,y:p.y+S(a)*50,r:34,t:1.4,T:1.4,dmg:.1})}}
@@ -1535,9 +1535,9 @@ function sprTop(c){if(c._t===undefined){c._t=0;try{const w=c.width,h=c.height,d=
 // 骨で曲げた姿を、ふつうの敵と同じ描き方（render）で 8 方向の絵に焼く。焼き終わるまでは前の絵のまま。
 // 動きの型は fantasy_enemy_voxel_20261217\humanoid_view_template.html の MOTIONS（13体共通）を写したもの。
 const BRIG=(()=>{
- const FILE={kinggoblin:'goblin',orcwarlord:'orc',boneking:'skeleton',minoking:'minotaur'};
+ const FILE={kinggoblin:'goblin',orcwarlord:'orc',boneking:'skeleton',minoking:'minotaur',cyclops:'troll'};
  // 画面での高さ（ボスの絵の縦の大きさ。前の絵より少し大きく、強そうに）
- const HT={kinggoblin:46,orcwarlord:50,boneking:48,minoking:56};
+ const HT={kinggoblin:46,orcwarlord:50,boneking:48,minoking:56,cyclops:60};
  const mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s}return o};
  const Tm=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
  const Rm=(rx,ry,rz)=>{const cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
@@ -1590,7 +1590,7 @@ const BRIG=(()=>{
  const FR={idle:[0,.6,1.2,1.8],walk:[0,.125,.25,.375,.5,.625,.75,.875],attack:[0,.13,.26,.38,.45,.52,.66,.8,1,1.2],down:[0,.15,.45,.75,1.05,1.25,1.45,2],
   charge:[-1,0,.125,.25,.375],roar:[0,.15,.3,.45,.65,.85,1],slam:[0,.13,.26,.38,.45,.52,.66,.8,1,1.2],spin:[0]};
  // ボスごとに使う動き（叩きつけはオークの大将軍の地割れ、回転はミノタウロスの大王の大回転）
- const USE={kinggoblin:['slam'],orcwarlord:['slam'],boneking:[],minoking:['spin']};
+ const USE={kinggoblin:['slam'],orcwarlord:['slam'],boneking:[],minoking:['spin'],cyclops:['slam']};
  const BASEMO=['idle','walk','attack','down','charge','roar'];
  function pose(m,mo,t){const res=MO[mo].f(t,m),P=res.P,bs=m.bones,out=[];
   const vl=s=>{const a=(P['thigh'+s]||[0])[0],b=(P['shin'+s]||[0])[0];return m.L1*Math.cos(a)+m.L2*Math.cos(a+b)};
@@ -1644,7 +1644,7 @@ const BRIG=(()=>{
   else if(m.mode==='warn'){mo='charge';f=0;th=thOf(m.ux,m.uy)}
   else if(m.mode==='dash'){mo='charge';f=1+Math.floor(m.ph*8)%4;th=thOf(m.ux,m.uy)}
   // 地割れ・踏みつけ：輪が出てから .9 秒で地面を叩く
-  else if(xe<1.4&&(ex==='shock'||ex==='stomp')&&A2.slam){mo='slam';f=near(FR.slam,xe<.9?.38*xe/.9:xe<1?.38+.14*(xe-.9)/.1:Math.min(1.2,.52+.68*(xe-1)/.4))}
+  else if(xe<1.4&&(ex==='shock'||ex==='stomp'||ex==='boulder')&&A2.slam){mo='slam';f=near(FR.slam,xe<.9?.38*xe/.9:xe<1?.38+.14*(xe-.9)/.1:Math.min(1.2,.52+.68*(xe-1)/.4))}
   else if(xe<1.5&&ex==='spinall'&&A2.spin){mo='spin';th=m.th+xe*16}
   else if(xe<1){mo='roar';f=near(FR.roar,xe)}
   else if(m.rr!=null&&G.t-m.rr<1){mo='roar';f=near(FR.roar,G.t-m.rr)}
