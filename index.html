@@ -2152,7 +2152,7 @@ const SWIM=(()=>{
   for(const r of rip)r.t+=dt;rip=rip.filter(r=>r.t<r.T);if(rip.length>40)rip.splice(0,rip.length-40)}
  // 自機より先（下）に描く：波紋
  function ring(front){const d=on();if(!d)return;const p=G.p,dn=A.dinos[p.dino],k=dirIdx(p.bodyTh,16),spr=dn.frames[Math.floor(p.walk)%8][k];if(!spr)return;const w=spr.width/(spr.k||1),wl=p.y-camY-SINK[d]+S(G.t*3)*1.2,rx=Math.min(30,w*.42),a0=front?0:Math.PI,a1=front?Math.PI:TAU;ctx.save();ctx.strokeStyle='rgba(245,252,255,.8)';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(p.x-camX,wl,rx+S(G.t*5)*1.5,rx*.32,0,a0,a1);ctx.stroke();ctx.strokeStyle='rgba(245,252,255,.3)';ctx.beginPath();ctx.ellipse(p.x-camX,wl,rx+5,rx*.32+2,0,a0,a1);ctx.stroke();ctx.restore()}
- function under(){ring(false);if(!rip.length)return;ctx.save();ctx.lineWidth=1.5;for(const r of rip){const u=r.t/r.T,R=6+r.R*Math.sqrt(u);ctx.strokeStyle='rgba(240,250,255,'+(.55*(1-u))+')';ctx.beginPath();ctx.ellipse(r.x-camX,r.y-camY+1,R,R*SE*.8,0,0,TAU);ctx.stroke()}ctx.restore()}
+ function under(){if(!rip.length)return;ctx.save();ctx.lineWidth=1.5;for(const r of rip){const u=r.t/r.T,R=6+r.R*Math.sqrt(u);ctx.strokeStyle='rgba(240,250,255,'+(.55*(1-u))+')';ctx.beginPath();ctx.ellipse(r.x-camX,r.y-camY+1,R,R*SE*.8,0,0,TAU);ctx.stroke()}ctx.restore()}
  // 自機の後に描く：沈んだ所を水の色で覆い、水面に白い輪
  function over(){const d=on();if(!d)return;const p=G.p,dn=A.dinos[p.dino],k=dirIdx(p.bodyTh,16),f=Math.floor(p.walk)%8,spr=dn.frames[f][k];if(!spr)return;
   const sk=spr.k||1,w=Math.ceil(spr.width/sk),h=Math.ceil(spr.height/sk),x0=Math.round(p.x-camX-spr.ax/sk),y0=Math.round(p.y-camY-spr.ay/sk),bob=S(G.t*3)*1.2,wl=Math.round(p.y-camY-SINK[d]+bob);
@@ -2160,7 +2160,7 @@ const SWIM=(()=>{
   const t=tmp.getContext('2d');t.clearRect(0,0,w,h);t.globalCompositeOperation='source-over';t.drawImage(spr,0,0,w,h);t.globalCompositeOperation='source-in';
   const g=t.createLinearGradient(0,wl-y0,0,h);g.addColorStop(0,'rgba('+COL[d]+',.78)');g.addColorStop(.35,'rgba('+COL[d]+',.93)');g.addColorStop(1,'rgba('+COL[d]+',1)');t.fillStyle=g;t.fillRect(0,0,w,h);
   ctx.save();ctx.beginPath();ctx.rect(x0,wl,w,y0+h-wl);ctx.clip();ctx.drawImage(tmp,0,0,w,h,x0,y0,w,h);ctx.restore();
-  ring(true)}
+  }// 12-19 Nao「周りにずっとある一番こい白円はいらないかも」→ 水面の輪（ring）は出さない
  return{tick,under,over,on}})();
 const GFX=(()=>{
  const ez=x=>x<0?0:x>1?1:x*x*(3-2*x);
