@@ -1545,9 +1545,9 @@ function sprTop(c){if(c._t===undefined){c._t=0;try{const w=c.width,h=c.height,d=
 // 骨で曲げた姿を、ふつうの敵と同じ描き方（render）で 8 方向の絵に焼く。焼き終わるまでは前の絵のまま。
 // 動きの型は fantasy_enemy_voxel_20261217\humanoid_view_template.html の MOTIONS（13体共通）を写したもの。
 const BRIG=(()=>{
- const FILE={kinggoblin:'goblin',orcwarlord:'orc',boneking:'skeleton',minoking:'minotaur',cyclops:'troll'};
+ const FILE={kinggoblin:'goblin',orcwarlord:'orc',boneking:'skeleton',minoking:'minotaur',cyclops:'cyclops',darklord:'overlord',witchqueen:'witch',dracula:'dracula'};
  // 画面での高さ（ボスの絵の縦の大きさ。前の絵より少し大きく、強そうに）
- const HT={kinggoblin:55,orcwarlord:60,boneking:58,minoking:67,cyclops:72};
+ const HT={kinggoblin:55,orcwarlord:60,boneking:58,minoking:67,cyclops:74,darklord:62,witchqueen:60,dracula:62};
  // 雑魚（12-19 Nao「ほかの敵の動きも作り込んで」）：前の絵と同じ高さで、歩きと攻撃を焼く
  const MOB={goblin:['m_goblin',18],skel:['m_skeleton',18],orc:['m_orc',20],troll:['m_troll',22],mino:['m_minotaur',23],mummy:['m_mummy',14],kobold:['m_kobold',14],lizard:['m_lizardman',19],wwolf:['m_werewolf',17],golem:['m_golem',21],zombie:['m_zombie',14]};
  for(const t in MOB){FILE['m_'+t]=MOB[t][0];HT['m_'+t]=MOB[t][1]}
@@ -1558,11 +1558,13 @@ const BRIG=(()=>{
  const ease=x=>x*x*(3-2*x);
  const key=(t,ks)=>{if(t<=ks[0][0])return ks[0][1];for(let i=1;i<ks.length;i++)if(t<=ks[i][0]){const[t0,v0]=ks[i-1],[t1,v1]=ks[i];return v0+(v1-v0)*ease((t-t0)/(t1-t0))}return ks[ks.length-1][1]};
  const ATK_OUT=-.6,ATK_FO=.9,ATK_HA=.3,ATK_UP=1.45;
- function arm(P,m,s,fwd,out,el){const sg=s=='L'?1:-1,b=Math.min(fwd,.6),r=Math.max(0,fwd-.6),k=Math.min(1,Math.max(0,(Math.hypot(fwd,out)-.45)/.5)),cf=b*.4*k+r*.18,uf=b*(1-.4*k)+r*.28,ao=out+Math.max(0,r*.65-out*.5),ko=.46*k;P['clav'+s]=[cf,sg*ao*ko,0];P['upper'+s]=[uf,sg*ao*(1-ko),0];P['fore'+s]=[el,0,0]}
+ // 12-19 ボス4体：体ごとの上書き（tune）。魔王と魔女は杖が大きな帽子やフードに入らないよう、杖の腕の構えを替える
+ const tv=(m,k,d)=>{const q=m.tune;return q&&k in q?q[k]:d};
+ function arm(P,m,s,fwd,out,el){if(s==m.W){el*=tv(m,'W_EL',1);out+=tv(m,'W_OUT',0)+tv(m,'W_OUT_'+m._mo,0)}const sg=s=='L'?1:-1,b=Math.min(fwd,.6),r=Math.max(0,fwd-.6),k=Math.min(1,Math.max(0,(Math.hypot(fwd,out)-.45)/.5)),cf=b*.4*k+r*.18,uf=b*(1-.4*k)+r*.28,ao=out+Math.max(0,r*.65-out*.5),ko=.46*k;P['clav'+s]=[cf,sg*ao*ko,0];P['upper'+s]=[uf,sg*ao*(1-ko),0];P['fore'+s]=[el,0,0]}
  function leg(P,s,th,kn,ft,out){P['thigh'+s]=[th,s=='L'?-out:out,0];P['shin'+s]=[kn,0,0];P['foot'+s]=[ft,0,0]}
  const MO={
   idle:{dur:2.4,f(t,m){const s=Math.sin(2*Math.PI*t/2.4),P={};P.chest=[-.04+.025*s,0,0];P.head=[.03*s,0,0];
-   arm(P,m,'L',.12,.12+.03*s,.25);arm(P,m,'R',.12,.12+.03*s,.25);if(m.W!='none')arm(P,m,m.W,.3,.15,.7);
+   arm(P,m,'L',.12,.12+.03*s,.25);arm(P,m,'R',.12,.12+.03*s,.25);if(m.W!='none')arm(P,m,m.W,tv(m,'IDLE_FWD',.3),tv(m,'IDLE_OUT',.15),tv(m,'IDLE_EL',.7));
    leg(P,'L',.12,-.24,.12,.05);leg(P,'R',.12,-.24,.12,.05);return{P}}},
   walk:{dur:1,f(t,m){const p=2*Math.PI*t,P={};const legp=(s,ph)=>{const th=.5*Math.sin(ph),kn=-(.1+.9*Math.pow(Math.max(0,Math.cos(ph)),1.5));leg(P,s,th,kn,-(th+kn)*.5,.03)};
    legp('L',p);legp('R',p+Math.PI);const aw=s=>m.W==s?.15:.4;arm(P,m,'L',-aw('L')*Math.sin(p),.12,m.W=='L'?.7:.3);arm(P,m,'R',aw('R')*Math.sin(p),.12,m.W=='R'?.7:.3);
@@ -1570,7 +1572,7 @@ const BRIG=(()=>{
   attack:{dur:1.2,f(t,m){const P={},W=m.W=='none'?'both':m.W,sg=W=='L'?-1:1,u=m.u;
    P.chest=[key(t,[[0,-.04],[.38,.3],[.52,-.38],[.8,-.3],[1.2,-.04]]),0,W=='both'?0:sg*key(t,[[0,0],[.38,-.35],[.52,.28],[.8,.2],[1.2,0]])];
    P.head=[key(t,[[0,0],[.38,-.1],[.52,.15],[1.2,0]]),0,0];
-   const up=[[0,.3],[.38,ATK_UP],[.52,.45],[.8,.55],[1.2,.3]],fo=[[0,.7],[.38,ATK_FO],[.52,.1],[.8,.2],[1.2,.7]],ha=[[0,0],[.38,ATK_HA],[.52,-.35],[1.2,0]],aout=[[0,.12],[.38,ATK_OUT],[.52,.15],[1.2,.12]];
+   const up=[[0,.3],[.38,tv(m,'ATK_UP',ATK_UP)],[.52,.45],[.8,.55],[1.2,.3]],fo=[[0,.7],[.38,tv(m,'ATK_FO',ATK_FO)],[.52,.1],[.8,.2],[1.2,.7]],ha=[[0,0],[.38,tv(m,'ATK_HA',ATK_HA)],[.52,-.35],[1.2,0]],aout=[[0,.12],[.38,tv(m,'ATK_OUT',ATK_OUT)],[.52,.15],[1.2,.12]];
    for(const s of['L','R']){if(W=='both'||s==W){arm(P,m,s,key(t,up),key(t,aout),key(t,fo));P['hand'+s]=[key(t,ha),0,0]}
     else arm(P,m,s,key(t,[[0,.12],[.38,-.2],[.52,.55],[1.2,.12]]),key(t,[[0,.12],[.52,.35],[1.2,.12]]),.6)}
    const front=W=='L'?'R':'L',back=front=='L'?'R':'L';
@@ -1579,7 +1581,7 @@ const BRIG=(()=>{
    return{P,off:[0,key(t,[[0,0],[.38,-1*u],[.52,5*u],[.8,5*u],[1.2,0]]),0]}}},
   down:{dur:2,f(t,m){const P={};
    P.chest=[key(t,[[0,-.04],[.15,.4],[.6,.3],[1.05,.1],[1.25,.25],[2,.15]]),0,0];P.head=[key(t,[[0,0],[.15,.4],[1.05,-.2],[1.25,.2],[2,.25]]),0,0];
-   for(const s of['L','R'])arm(P,m,s,key(t,[[0,.15],[.15,.6],[.7,.6],[1.05,.35],[2,.3]]),key(t,[[0,.12],[.15,.6],[1.05,1.1],[2,1]]),key(t,[[0,.3],[.7,.5],[2,.4]]));
+   for(const s of['L','R'])arm(P,m,s,key(t,[[0,.15],[.15,.6],[.7,.6],[1.05,.35],[2,.3]])*tv(m,'DOWN_FWD',1),key(t,[[0,.12],[.15,.6],[1.05,1.1],[2,1]]),key(t,[[0,.3],[.7,.5],[2,.4]]));
    for(const s of['L','R'])leg(P,s,key(t,[[0,.12],[.4,.25],[.9,.7],[1.25,.45],[2,.5]])*(s=='L'?1:.8),key(t,[[0,-.24],[.4,-.9],[.9,-1.1],[1.25,-.6],[2,-.7]]),key(t,[[0,.12],[.9,.4],[2,.3]]),.1);
    return{P,fall:key(t,[[0,0],[.15,.05],[1.05,1.52],[1.25,1.38],[1.45,1.5],[2,1.5]])}}},
   // ここから下はボス用に足した動き（12-18 夜 Nao「モーションとかも追加が必要ならば、作るべき」）
@@ -1609,7 +1611,7 @@ const BRIG=(()=>{
  // ボスごとに使う動き（叩きつけはオークジェネラルの地割れ、回転はミノタウロスキングの大回転）
  const USE={kinggoblin:['slam'],orcwarlord:['slam'],boneking:[],minoking:['spin'],cyclops:['slam']};
  const BASEMO=['idle','walk','attack','down','charge','roar','stagger'];const ez2=x=>x*x*(3-2*x);
- function pose(m,mo,t){const res=MO[mo].f(t,m),P=res.P,bs=m.bones,out=[];
+ function pose(m,mo,t){m._mo=mo;const res=MO[mo].f(t,m),P=res.P,bs=m.bones,out=[];if(P.head){const k=tv(m,'HEAD_K',1);P.head=P.head.map(v=>v*k)}
   const vl=s=>{const a=(P['thigh'+s]||[0])[0],b=(P['shin'+s]||[0])[0];return m.L1*Math.cos(a)+m.L2*Math.cos(a+b)};
   const drop=(m.L1+m.L2)-Math.max(vl('L'),vl('R')),off=res.off||[0,0,0],hip=bs[0].pivot,rot=res.rot||[0,0,0];
   let root=mul(Tm(off[0],off[1],off[2]-drop),mul(Tm(...hip),mul(Rm(...rot),Tm(-hip[0],-hip[1],-hip[2]))));
@@ -1642,7 +1644,7 @@ const BRIG=(()=>{
   // inst の並び：x,y,z,色,骨0〜3,重み0〜2（重み3は残り）
   for(let i=0;i<n;i++){const o=i*11;inst.set([raw[o],raw[o+1],raw[o+2],raw[o+3]-1,raw[o+4],raw[o+5],raw[o+6],raw[o+7],raw[o+8]/255,raw[o+9]/255,raw[o+10]/255],o);if(raw[o+1]<minY)minY=raw[o+1]}
   const bones=r.bones,bi={};bones.forEach((b,i)=>bi[b.name]=i);const len=(a,b)=>Math.hypot(...[0,1,2].map(j=>bones[bi[a]].pivot[j]-bones[bi[b]].pivot[j]));
-  return{dim:r.dim,n,inst,col,bones,bi,minY,L1:len('thighL','shinL'),L2:len('shinL','footL')+bones[bi.footL].pivot[2],W:r.weapon||'R',u:r.dim[2]/120}}
+  return{dim:r.dim,n,inst,col,bones,bi,minY,L1:len('thighL','shinL'),L2:len('shinL','footL')+bones[bi.footL].pivot[2],W:r.weapon||'R',u:r.dim[2]/120,tune:r.tune||null}}
  function prep(k){if(!FILE[k]||S[k]||typeof DecompressionStream==='undefined')return;const s=S[k]={st:'load'};
   load(k).then(m=>{s.m=m;s.art={};s.jobs=[];const pd=Math.ceil(m.dim[2]*.3);
    for(const mo of(k.startsWith('m_')?['walk','attack']:BASEMO.concat(USE[k]||[]))){const A2=s.art[mo]=[];FR[mo].forEach((t,f)=>{const py=mo==='down'?Math.ceil(m.dim[2]*1.05):pd;let vm=null,out=[];
