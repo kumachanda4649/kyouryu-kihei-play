@@ -2121,9 +2121,9 @@ function stageBanner(t1,t2,col){const bn=$('rbanner');bn.style.color=col||'#ffd5
 // アロサウルスの必殺技：最初に噛んだ相手をくわえて左右に振り回し（0.5秒・3往復）、振るたびに火花と揺れと小さな傷。
 // 小さな敵は最後に投げ飛ばし、落ちた所の周りの敵にも当たる。ボス・ゴーレム・大きな敵は持ち上げず、食らいついたまま頭を振る
 function grabStart(L,mul){const m=G.mons.find(o=>o.id===L.first.id&&!o.dead);if(!m)return false;const heavy=!!(m.boss||m.type==='golem'||m.r>16||m.elite);
- G.grab={m,t:0,T:.5,ux:L.ux,uy:L.uy,heavy,k:0,mul};m.flash=.1;G.hs=Math.max(G.hs||0,.06);G.shk=Math.max(G.shk||0,4);SND.play('impact');return true}
+ G.grab={m,t:0,T:.5,ux:L.ux,uy:L.uy,heavy,k:0,mul,d:G.p.dino};m.flash=.1;G.hs=Math.max(G.hs||0,.06);G.shk=Math.max(G.shk||0,4);SND.play('impact');return true}
 function tickGrab(dt){const g=G.grab;if(!g)return;const p=G.p,m=g.m,dn=DINOS[p.dino];g.t+=dt;
- if(m.dead&&g.heavy){G.grab=null;return}
+ if((m.dead&&g.heavy)||p.dino!==g.d){G.grab=null;return}// 振り回しの途中で恐竜を替えたら放す（12-19 デバッグ）
  const px=-g.uy,py=g.ux,sw=S(g.t/g.T*TAU*3),jx=p.x+g.ux*(dn.r+m.r+4),jy=p.y+g.uy*(dn.r+m.r+4)*SE;
  if(!g.heavy){m.x=jx+px*sw*22;m.y=jy+py*sw*22*SE;m.th=thOf(p.x-m.x,p.y-m.y)}
  p.bodyTh=thOf(g.ux+px*sw*.22,g.uy+py*sw*.22);
